@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 
-import { DashboardView } from "@/components/dashboard/dashboard-view"
+import { DashboardOverview } from "@/components/dashboard/dashboard-overview"
 
 export const metadata: Metadata = {
   title: "Dashboard | Trackline",
@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 }
 
 export default function DashboardPage() {
-  return <DashboardView />
+  return <DashboardOverview />
 }

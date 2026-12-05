@@ -12,13 +12,8 @@ import {
 import { cn } from "cn"
 
 import { authClient, type AuthUser } from "@/lib/auth-client"
+import { displayRole, roleLabels } from "@/lib/roles"
 import { UserAvatar } from "@/components/user-avatar"
-
-const roleLabels: Record<string, string> = {
-  PASSENGER: "Passenger",
-  OPERATOR: "Operator",
-  ADMIN: "Admin",
-}
 
 function useSignOut(onDone?: () => void) {
   const router = useRouter()
@@ -96,7 +91,7 @@ function AccountMenu({ user, onNavigate }: AccountMenuProps) {
     }
   }, [isOpen])
 
-  const role = user.role ? (roleLabels[user.role] ?? "Passenger") : "Passenger"
+  const role = roleLabels[displayRole(user.role)]
 
   return (
     <div ref={containerRef} className="relative">
