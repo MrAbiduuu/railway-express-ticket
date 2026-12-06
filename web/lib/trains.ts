@@ -3,6 +3,14 @@ export type TrainFare = {
   currency: "BDT"
 }
 
+export type TrainTicketClass = {
+  id: string
+  name: string
+  fareAmountMinor: number
+  currency: "BDT"
+  availableSeats: number | null
+}
+
 export type ManagedTrain = {
   id: string
   name: string
@@ -15,6 +23,9 @@ export type ManagedTrain = {
   fare: TrainFare
   capacity: number
   confirmedCount: number
+  offDay: string | null
+  journeyType: string | null
+  ticketClasses: TrainTicketClass[]
   createdBy: string | null
   createdByName: string | null
   createdByEmail: string | null
@@ -59,6 +70,97 @@ async function readErrorMessage(response: Response) {
   )
 }
 
+function toIso(input: unknown) {
+  return typeof input === "string" || input instanceof Date
+    ? new Date(input).toISOString()
+    : null
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+}
+
+function readString(value: unknown): string | null {
+  return typeof value === "string" && value.trim() ? value.trim() : null
+}
+
+function readNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null
+}
+
+function normalizeTicketClasses(
+  train: Record<string, unknown>,
+  fareAmountMinor: number,
+  overallAvailableSeats: number | null
+): TrainTicketClass[] {
+  const raw =
+    (Array.isArray(train.ticketClasses) && train.ticketClasses) ||
+    (Array.isArray(train.classes) && train.classes) ||
+    (Array.isArray(train.seatClasses) && train.seatClasses) ||
+    (Array.isArray(train.fares) && train.fares) ||
+    null
+
+  if (raw) {
+    const mapped = raw
+      .map((item, index): TrainTicketClass | null => {
+        const record = asRecord(item)
+        if (!record) return null
+
+        const name =
+          readString(record.name) ??
+          readString(record.className) ??
+          readString(record.ticketClass) ??
+          readString(record.label)
+        if (!name) return null
+
+        const fareRecord = asRecord(record.fare)
+        const amountMinor =
+          readNumber(record.fareAmountMinor) ??
+          readNumber(record.amountMinor) ??
+          readNumber(record.priceMinor) ??
+          readNumber(record.price) ??
+          readNumber(fareRecord?.amountMinor) ??
+          fareAmountMinor
+
+        const availableSeats =
+          readNumber(record.availableSeats) ??
+          readNumber(record.remainingSeats) ??
+          readNumber(record.seatsAvailable) ??
+          readNumber(record.available) ??
+          null
+
+        const id =
+          readString(record.id) ??
+          readString(record._id) ??
+          `${name}-${index}`
+
+        return {
+          id,
+          name,
+          fareAmountMinor: amountMinor,
+          currency: "BDT",
+          availableSeats,
+        }
+      })
+      .filter((item): item is TrainTicketClass => item !== null)
+
+    if (mapped.length > 0) return mapped
+  }
+
+  // Fallback derived from real API fields (fare + capacity/confirmedCount).
+  return [
+    {
+      id: "default",
+      name: readString(train.fareClassName) ?? "Standard",
+      fareAmountMinor,
+      currency: "BDT",
+      availableSeats: overallAvailableSeats,
+    },
+  ]
+}
+
 function normalizeTrain(value: unknown): ManagedTrain | null {
   if (!value || typeof value !== "object") {
     return null
@@ -71,39 +173,43 @@ function normalizeTrain(value: unknown): ManagedTrain | null {
     return null
   }
 
-  const rawFare =
-    train.fare && typeof train.fare === "object"
-      ? (train.fare as Record<string, unknown>)
-      : {}
-  const amountMinor = Number(rawFare.amountMinor)
+  const rawFare = asRecord(train.fare) ?? {}
+  const amountMinor = readNumber(rawFare.amountMinor) ?? 0
+  const capacity = readNumber(train.capacity) ?? 100
+  const confirmedCount = readNumber(train.confirmedCount) ?? 0
+  const overallAvailableSeats = Math.max(0, capacity - confirmedCount)
 
-  const toIso = (input: unknown) =>
-    typeof input === "string" || input instanceof Date
-      ? new Date(input).toISOString()
-      : null
+  const offDay =
+    readString(train.offDay) ??
+    (Array.isArray(train.offDays)
+      ? train.offDays.filter((d): d is string => typeof d === "string").join(", ") || null
+      : null)
 
   return {
     id,
-    name: typeof train.name === "string" ? train.name : "",
-    number: typeof train.number === "string" ? train.number : "",
-    origin: typeof train.origin === "string" ? train.origin : "",
-    destination: typeof train.destination === "string" ? train.destination : "",
-    departureTime:
-      typeof train.departureTime === "string" ? train.departureTime : "",
-    arrivalTime: typeof train.arrivalTime === "string" ? train.arrivalTime : "",
-    timezone: typeof train.timezone === "string" ? train.timezone : "",
+    name: readString(train.name) ?? "",
+    number: readString(train.number) ?? "",
+    origin: readString(train.origin) ?? "",
+    destination: readString(train.destination) ?? "",
+    departureTime: readString(train.departureTime) ?? "",
+    arrivalTime: readString(train.arrivalTime) ?? "",
+    timezone: readString(train.timezone) ?? "",
     fare: {
-      amountMinor: Number.isFinite(amountMinor) ? amountMinor : 0,
+      amountMinor,
       currency: "BDT",
     },
-    capacity: typeof train.capacity === "number" ? train.capacity : 100,
-    confirmedCount:
-      typeof train.confirmedCount === "number" ? train.confirmedCount : 0,
-    createdBy: typeof train.createdBy === "string" ? train.createdBy : null,
-    createdByName:
-      typeof train.createdByName === "string" ? train.createdByName : null,
-    createdByEmail:
-      typeof train.createdByEmail === "string" ? train.createdByEmail : null,
+    capacity,
+    confirmedCount,
+    offDay,
+    journeyType:
+      readString(train.journeyType) ??
+      readString(train.tripType) ??
+      readString(train.routeType) ??
+      null,
+    ticketClasses: normalizeTicketClasses(train, amountMinor, overallAvailableSeats),
+    createdBy: readString(train.createdBy),
+    createdByName: readString(train.createdByName),
+    createdByEmail: readString(train.createdByEmail),
     createdAt: toIso(train.createdAt),
     updatedAt: toIso(train.updatedAt),
   }

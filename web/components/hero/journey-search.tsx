@@ -96,8 +96,8 @@ function JourneySearch({
   initialPassengers,
   onSearch,
 }: JourneySearchProps) {
-  const [from, setFrom] = useState(initialFrom?.trim() || "Dhaka")
-  const [to, setTo] = useState(initialTo?.trim() || "Chattogram")
+  const [from, setFrom] = useState(initialFrom ?? "")
+  const [to, setTo] = useState(initialTo ?? "")
   const [date, setDate] = useState(initialDate ?? "")
   const [passengers, setPassengers] = useState(() => {
     const value = initialPassengers ?? 1
@@ -164,7 +164,10 @@ function JourneySearch({
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    if (normalizeStation(from) === normalizeStation(to)) {
+    const fromValue = normalizeStation(from)
+    const toValue = normalizeStation(to)
+
+    if (fromValue && toValue && fromValue === toValue) {
       event.preventDefault()
       setError("Choose two different stations to continue.")
       fromInputRef.current?.focus()
@@ -237,10 +240,9 @@ function JourneySearch({
                       clearError()
                     }}
                     list={stationListId}
-                    placeholder="Choose a station"
+                    placeholder="Any station"
                     autoComplete="off"
                     spellCheck={false}
-                    required
                     aria-invalid={error ? true : undefined}
                     aria-describedby={error ? errorId : undefined}
                     className="w-full min-w-0 truncate bg-transparent font-heading text-[18px] font-bold leading-6 tracking-[-0.01em] text-midnight outline-none placeholder:font-sans placeholder:text-[15px] placeholder:font-normal placeholder:text-track-strong"
@@ -277,10 +279,9 @@ function JourneySearch({
                       clearError()
                     }}
                     list={stationListId}
-                    placeholder="Choose a station"
+                    placeholder="Any station"
                     autoComplete="off"
                     spellCheck={false}
-                    required
                     aria-invalid={error ? true : undefined}
                     aria-describedby={error ? errorId : undefined}
                     className="w-full min-w-0 truncate bg-transparent font-heading text-[18px] font-bold leading-6 tracking-[-0.01em] text-midnight outline-none placeholder:font-sans placeholder:text-[15px] placeholder:font-normal placeholder:text-track-strong"

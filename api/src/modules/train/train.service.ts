@@ -159,11 +159,11 @@ const loadAllTrains = async (
   const passengers = parsePassengers(filters.passengers);
 
   if (from) {
-    query.origin = { $regex: `^${escapeRegex(from)}$`, $options: "i" };
+    query.origin = { $regex: escapeRegex(from), $options: "i" };
   }
 
   if (to) {
-    query.destination = { $regex: `^${escapeRegex(to)}$`, $options: "i" };
+    query.destination = { $regex: escapeRegex(to), $options: "i" };
   }
 
   if (passengers) {
