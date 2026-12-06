@@ -16,6 +16,9 @@ export interface ITrain {
   };
   capacity: 100;
   confirmedCount: number;
+  createdBy: ObjectId;
+  createdByName: string;
+  createdByEmail: string;
   createdAt: Date;
   updatedAt: Date;
 }

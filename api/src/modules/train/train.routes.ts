@@ -1,8 +1,13 @@
-import { Router, type Request, type Response } from "express";
+import { Router } from "express";
 import trainController from "./train.controller.ts";
 
 export const trainRouter = Router();
 
+// Public catalog.
 trainRouter.get("/", trainController.getAllTrains);
+
+// Operators and admins create trains; only admins edit any train.
+trainRouter.post("/", trainController.createTrain);
+trainRouter.patch("/:trainId", trainController.updateTrain);
 
 // mount the router on an app

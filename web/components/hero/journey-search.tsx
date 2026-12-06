@@ -72,11 +72,37 @@ function SwapStationsButton({
   )
 }
 
-function JourneySearch() {
-  const [from, setFrom] = useState("Dhaka")
-  const [to, setTo] = useState("Chattogram")
-  const [date, setDate] = useState("")
-  const [passengers, setPassengers] = useState(1)
+type JourneySearchValues = {
+  from: string
+  to: string
+  date: string
+  passengers: number
+}
+
+type JourneySearchProps = {
+  className?: string
+  initialFrom?: string
+  initialTo?: string
+  initialDate?: string
+  initialPassengers?: number
+  onSearch?: (values: JourneySearchValues) => void
+}
+
+function JourneySearch({
+  className,
+  initialFrom,
+  initialTo,
+  initialDate,
+  initialPassengers,
+  onSearch,
+}: JourneySearchProps) {
+  const [from, setFrom] = useState(initialFrom?.trim() || "Dhaka")
+  const [to, setTo] = useState(initialTo?.trim() || "Chattogram")
+  const [date, setDate] = useState(initialDate ?? "")
+  const [passengers, setPassengers] = useState(() => {
+    const value = initialPassengers ?? 1
+    return Number.isFinite(value) && value >= 1 ? Math.floor(value) : 1
+  })
   const [swapTurns, setSwapTurns] = useState(0)
   const [error, setError] = useState("")
   const [status, setStatus] = useState("")
@@ -138,13 +164,17 @@ function JourneySearch() {
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    if (normalizeStation(from) !== normalizeStation(to)) {
+    if (normalizeStation(from) === normalizeStation(to)) {
+      event.preventDefault()
+      setError("Choose two different stations to continue.")
+      fromInputRef.current?.focus()
       return
     }
 
-    event.preventDefault()
-    setError("Choose two different stations to continue.")
-    fromInputRef.current?.focus()
+    if (onSearch) {
+      event.preventDefault()
+      onSearch({ from, to, date, passengers })
+    }
   }
 
   return (
@@ -156,7 +186,10 @@ function JourneySearch() {
         transition={
           reduceMotion ? { duration: 0 } : { duration: 0.85, delay: 0.5, ease }
         }
-        className="relative z-10 -mt-24 scroll-mt-28 sm:-mt-28 lg:-mt-32"
+        className={cn(
+          "relative z-10 scroll-mt-28",
+          className ?? "-mt-24 sm:-mt-28 lg:-mt-32"
+        )}
       >
         <div className="overflow-hidden rounded-[6px] border border-line border-t-[3px] border-t-signal bg-surface shadow-[0_30px_80px_-34px_rgba(20,43,59,0.62)]">
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-line px-5 py-3 sm:px-6">
