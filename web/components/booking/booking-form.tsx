@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState, type FormEvent, type ReactNode } from "react"
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
 import Link from "next/link"
 import {
   ArrowLeft,
@@ -31,6 +31,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
+import { authClient } from "@/lib/auth-client"
 import { cn } from "@/lib/utils"
 
 type Passenger = {
@@ -108,6 +109,8 @@ export function BookingForm({
   fareAmountMinor,
   returnTo,
 }: BookingFormProps) {
+  const { data: session } = authClient.useSession()
+  const didPrefillRef = useRef(false)
   const [passengers, setPassengers] = useState<Passenger[]>(() =>
     Array.from({ length: passengerCount }, () => makePassenger())
   )
@@ -122,6 +125,35 @@ export function BookingForm({
     passengers: Passenger[]
     contact: ContactDetails
   } | null>(null)
+
+  useEffect(() => {
+    if (didPrefillRef.current) return
+    const user = session?.user
+    if (!user) return
+
+    const name = typeof user.name === "string" ? user.name.trim() : ""
+    const email = typeof user.email === "string" ? user.email.trim() : ""
+    if (!name && !email) {
+      didPrefillRef.current = true
+      return
+    }
+
+    setPassengers((current) => {
+      if (current.length === 0) return current
+      const first = current[0]
+      if (first.fullName.trim()) return current
+      const next = [...current]
+      next[0] = { ...first, fullName: name || first.fullName }
+      return next
+    })
+
+    setContact((current) => {
+      if (current.email.trim()) return current
+      return { ...current, email: email || current.email }
+    })
+
+    didPrefillRef.current = true
+  }, [session])
 
   const hasJourneyContext = Boolean(trainId || (from && to))
 
@@ -307,11 +339,23 @@ export function BookingForm({
               <CardHeader className="border-b border-border px-5 py-5 sm:px-7">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <CardTitle className="font-heading text-xl font-extrabold tracking-[-0.03em]">
-                      Passenger {index + 1}
-                    </CardTitle>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <CardTitle className="font-heading text-xl font-extrabold tracking-[-0.03em]">
+                        Passenger {index + 1}
+                      </CardTitle>
+                      {index === 0 && session?.user ? (
+                        <Badge
+                          variant="outline"
+                          className="h-auto rounded-md border-signal/20 bg-signal/10 px-2 py-0.5 text-[10px] font-semibold tracking-[0.1em] text-signal-strong uppercase"
+                        >
+                          You
+                        </Badge>
+                      ) : null}
+                    </div>
                     <CardDescription className="mt-1 text-[13px] leading-6">
-                      As shown on the passenger&apos;s ID.
+                      {index === 0 && session?.user
+                        ? "Signed-in passenger. You can change the name if someone else is travelling."
+                        : "As shown on the passenger's ID."}
                     </CardDescription>
                   </div>
                   <div className="flex size-9 items-center justify-center rounded-full bg-muted text-muted-foreground">

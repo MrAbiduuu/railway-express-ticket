@@ -23,7 +23,11 @@ type FieldErrors = {
   password?: string
 }
 
-function SignInForm() {
+type SignInFormProps = {
+  next?: string
+}
+
+function SignInForm({ next }: SignInFormProps) {
   const router = useRouter()
   const { data: session, isPending: isSessionPending } = authClient.useSession()
   const [email, setEmail] = useState("")
@@ -32,12 +36,14 @@ function SignInForm() {
   const [errors, setErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const destination = next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard"
+  const registerHref = next ? `/register?next=${encodeURIComponent(next)}` : "/register"
 
   useEffect(() => {
     if (!isSessionPending && session?.user) {
-      router.replace("/dashboard")
+      router.replace(destination)
     }
-  }, [isSessionPending, session, router])
+  }, [isSessionPending, session, router, destination])
 
   function clearError(field: keyof FieldErrors) {
     setErrors((current) =>
@@ -85,7 +91,7 @@ function SignInForm() {
         return
       }
 
-      router.replace("/dashboard")
+      router.replace(destination)
     } catch {
       setFormError(
         "Unable to reach the authentication service. Please try again."
@@ -187,7 +193,7 @@ function SignInForm() {
       <p className="mt-7 text-center text-[13.5px] leading-6 text-track">
         New to Trackline?{" "}
         <Link
-          href="/register"
+          href={registerHref}
           className="font-semibold text-signal-strong underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-signal focus-visible:ring-offset-2 focus-visible:outline-none"
         >
           Create a passenger account

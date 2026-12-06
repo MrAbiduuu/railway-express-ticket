@@ -8,14 +8,33 @@ export const metadata: Metadata = {
   description: "Create a passenger account to book railway tickets.",
 }
 
-export default function RegisterPage() {
+type RegisterPageProps = {
+  searchParams: Promise<{
+    next?: string | string[]
+  }>
+}
+
+function firstParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value
+}
+
+function safeNextPath(value: string | undefined) {
+  if (!value || !value.startsWith("/")) return undefined
+  if (value.startsWith("//")) return undefined
+  return value
+}
+
+export default async function RegisterPage({ searchParams }: RegisterPageProps) {
+  const params = await searchParams
+  const next = safeNextPath(firstParam(params.next))
+
   return (
     <AuthShell
       eyebrow="Create account"
       title="Start your journey"
       description="Create a passenger account to book trains and keep every trip in one place."
     >
-      <SignUpForm />
+      <SignUpForm next={next} />
     </AuthShell>
   )
 }

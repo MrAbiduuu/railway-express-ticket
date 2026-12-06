@@ -8,14 +8,33 @@ export const metadata: Metadata = {
   description: "Sign in to manage your railway bookings and travel history.",
 }
 
-export default function SignInPage() {
+type SignInPageProps = {
+  searchParams: Promise<{
+    next?: string | string[]
+  }>
+}
+
+function firstParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value
+}
+
+function safeNextPath(value: string | undefined) {
+  if (!value || !value.startsWith("/")) return undefined
+  if (value.startsWith("//")) return undefined
+  return value
+}
+
+export default async function SignInPage({ searchParams }: SignInPageProps) {
+  const params = await searchParams
+  const next = safeNextPath(firstParam(params.next))
+
   return (
     <AuthShell
       eyebrow="Welcome back"
       title="Sign in to your account"
       description="Pick up where you left off — review bookings or book your next journey."
     >
-      <SignInForm />
+      <SignInForm next={next} />
     </AuthShell>
   )
 }

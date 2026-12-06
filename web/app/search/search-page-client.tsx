@@ -6,6 +6,7 @@ import { TrainFront } from "lucide-react"
 
 import { JourneySearch } from "@/components/hero/journey-search"
 import { TrainSearchCard } from "@/components/search/train-search-card"
+import { authClient } from "@/lib/auth-client"
 import { listTrains, type ManagedTrain, type TrainTicketClass } from "@/lib/trains"
 
 type SearchValues = {
@@ -30,6 +31,7 @@ export function SearchPageClient({
 }: SearchPageClientProps) {
   const router = useRouter()
   const pathname = usePathname()
+  const { data: session, isPending: isSessionPending } = authClient.useSession()
   const [trains, setTrains] = useState<ManagedTrain[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState("")
@@ -112,7 +114,20 @@ export function SearchPageClient({
     const returnTo = `${pathname}${searchQuery.toString() ? `?${searchQuery.toString()}` : ""}`
     params.set("returnTo", returnTo)
 
-    router.push(`/book?${params.toString()}`)
+    const bookingPath = `/book?${params.toString()}`
+
+    if (isSessionPending) {
+      return
+    }
+
+    if (!session?.user) {
+      const signInParams = new URLSearchParams()
+      signInParams.set("next", bookingPath)
+      router.push(`/sign-in?${signInParams.toString()}`)
+      return
+    }
+
+    router.push(bookingPath)
   }
 
   return (
