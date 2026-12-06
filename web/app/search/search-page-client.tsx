@@ -112,9 +112,7 @@ export function SearchPageClient({
     const returnTo = `${pathname}${searchQuery.toString() ? `?${searchQuery.toString()}` : ""}`
     params.set("returnTo", returnTo)
 
-    // No seat-selection route exists in this codebase yet; route to bookings flow
-    // (existing page) with the selected train/class context.
-    router.push(`/dashboard/bookings?${params.toString()}`)
+    router.push(`/book?${params.toString()}`)
   }
 
   return (
