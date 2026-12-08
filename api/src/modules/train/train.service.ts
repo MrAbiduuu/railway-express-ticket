@@ -178,6 +178,16 @@ const loadAllTrains = async (
   return trainCollection.find(query).sort({ createdAt: -1 }).toArray();
 };
 
+const getTrain = async (trainId: string): Promise<ITrain> => {
+  const train = await trainCollection.findOne({ _id: toObjectId(trainId) });
+
+  if (!train) {
+    throw new TrainError(404, "TRAIN_NOT_FOUND", "Train not found.");
+  }
+
+  return train;
+};
+
 const createTrain = async (
   body: Record<string, unknown>,
   actor: TrainActor,
@@ -271,6 +281,7 @@ const updateTrain = async (
 
 export default {
   loadAllTrains,
+  getTrain,
   createTrain,
   updateTrain,
 };

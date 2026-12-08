@@ -3,5 +3,8 @@ import bookingController from "./booking.controller.ts";
 
 export const bookingRouter = Router();
 
-// Passenger-only. The owner is derived from the session, never from the body.
+// Passenger creates a booking. The owner is derived from the session.
 bookingRouter.post("/", bookingController.createBooking);
+
+// Passenger can read only their own booking; staff can read any booking.
+bookingRouter.get("/:bookingId", bookingController.getBooking);

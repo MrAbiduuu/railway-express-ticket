@@ -117,6 +117,15 @@ export const getAllTrains = async (req: Request, res: Response) => {
   });
 };
 
+export const getTrainById = async (req: Request, res: Response) => {
+  try {
+    const train = await trainService.getTrain(String(req.params.trainId));
+    res.send({ data: train });
+  } catch (error) {
+    handleError(res, error);
+  }
+};
+
 export const createTrain = async (req: Request, res: Response) => {
   const actor = await requireStaff(req, res);
 
@@ -152,6 +161,7 @@ export const updateTrain = async (req: Request, res: Response) => {
 
 export default {
   getAllTrains,
+  getTrainById,
   createTrain,
   updateTrain,
 };

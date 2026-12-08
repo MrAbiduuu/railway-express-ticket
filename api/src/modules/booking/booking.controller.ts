@@ -6,6 +6,7 @@ import bookingService, {
   BookingError,
   type BookingActor,
   type BookingValidationIssue,
+  type BookingViewer,
 } from "./booking.service.ts";
 
 async function getSession(req: Request) {
@@ -34,24 +35,47 @@ function sendError(
   res.status(status).json({ error });
 }
 
-async function requirePassenger(
+async function requireViewer(
   req: Request,
   res: Response,
-): Promise<BookingActor | null> {
+): Promise<BookingViewer | null> {
   const session = await getSession(req);
 
   if (!session) {
-    sendError(res, 401, "UNAUTHENTICATED", "Sign in to create a booking.");
+    sendError(res, 401, "UNAUTHENTICATED", "Sign in to view bookings.");
     return null;
   }
 
-  if (session.user.role !== "PASSENGER") {
-    sendError(res, 403, "FORBIDDEN", "Only passengers can create bookings.");
+  const role = session.user.role;
+
+  if (role !== "PASSENGER" && role !== "OPERATOR" && role !== "ADMIN") {
+    sendError(res, 403, "FORBIDDEN", "Your account role is not permitted.");
     return null;
   }
 
   return {
     id: session.user.id,
+    role,
+  };
+}
+
+async function requirePassenger(
+  req: Request,
+  res: Response,
+): Promise<BookingActor | null> {
+  const viewer = await requireViewer(req, res);
+
+  if (!viewer) {
+    return null;
+  }
+
+  if (viewer.role !== "PASSENGER") {
+    sendError(res, 403, "FORBIDDEN", "Only passengers can create bookings.");
+    return null;
+  }
+
+  return {
+    id: viewer.id,
   };
 }
 
@@ -92,6 +116,25 @@ export const createBooking = async (req: Request, res: Response) => {
   }
 };
 
+export const getBooking = async (req: Request, res: Response) => {
+  const viewer = await requireViewer(req, res);
+
+  if (!viewer) {
+    return;
+  }
+
+  try {
+    const booking = await bookingService.getBooking(
+      String(req.params.bookingId),
+      viewer,
+    );
+    res.send(bookingService.toPublicBooking(booking));
+  } catch (error) {
+    handleError(res, error);
+  }
+};
+
 export default {
   createBooking,
+  getBooking,
 };

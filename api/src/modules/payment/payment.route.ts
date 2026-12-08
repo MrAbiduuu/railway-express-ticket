@@ -48,6 +48,7 @@ paymentRouter.get("/init", (req: Request, res: Response) => {
     res.send({
       success: true,
       url: GatewayPageURL,
+      
     });
     console.log("Redirecting to: ", GatewayPageURL);
   });

@@ -281,4 +281,29 @@ async function listTrains(filters: TrainSearchFilters = {}): Promise<ManagedTrai
     .filter((train): train is ManagedTrain => train !== null)
 }
 
-export { createTrain, listTrains }
+async function getTrain(trainId: string): Promise<ManagedTrain> {
+  const response = await fetch(
+    `${apiUrl}/api/v1/trains/${encodeURIComponent(trainId)}`,
+    {
+      credentials: "include",
+      cache: "no-store",
+    }
+  )
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response))
+  }
+
+  const payload = (await response.json()) as Record<string, unknown>
+  const candidate =
+    payload.data && typeof payload.data === "object" ? payload.data : payload
+  const train = normalizeTrain(candidate)
+
+  if (!train) {
+    throw new Error("The server returned an unexpected train record.")
+  }
+
+  return train
+}
+
+export { createTrain, getTrain, listTrains }

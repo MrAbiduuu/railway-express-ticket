@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
-  Check,
   CircleAlert,
+  LoaderCircle,
   Mail,
   MapPin,
   Phone,
@@ -32,6 +33,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { authClient } from "@/lib/auth-client"
+import { createBooking } from "@/lib/bookings"
 import { cn } from "@/lib/utils"
 
 type Passenger = {
@@ -109,6 +111,7 @@ export function BookingForm({
   fareAmountMinor,
   returnTo,
 }: BookingFormProps) {
+  const router = useRouter()
   const { data: session } = authClient.useSession()
   const didPrefillRef = useRef(false)
   const [passengers, setPassengers] = useState<Passenger[]>(() =>
@@ -121,10 +124,8 @@ export function BookingForm({
     agreeToTerms: false,
   })
   const [errors, setErrors] = useState<FieldErrors>({})
-  const [submitted, setSubmitted] = useState<{
-    passengers: Passenger[]
-    contact: ContactDetails
-  } | null>(null)
+  const [submitError, setSubmitError] = useState("")
+  const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
     if (didPrefillRef.current) return
@@ -237,47 +238,52 @@ export function BookingForm({
     return next
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const nextErrors = validate()
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors)
-      setSubmitted(null)
+      setSubmitError("")
       const firstErrorKey = Object.keys(nextErrors)[0]
       const el = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(firstErrorKey)}"]`)
       el?.focus?.()
       return
     }
 
-    setErrors({})
-    const payload = {
-      passengers: passengers.map((p) => ({
-        ...p,
-        fullName: p.fullName.trim(),
-        age: p.age.trim(),
-        idNumber: p.idNumber.trim(),
-      })),
-      contact: {
-        ...contact,
-        email: contact.email.trim(),
-        phone: contact.phone.trim(),
-        notes: contact.notes.trim(),
-      },
+    if (!trainId) {
+      setErrors({})
+      setSubmitError("Select a train from search results before saving your booking.")
+      return
     }
 
-    // No API call for now. This handler is the integration point for booking submission.
-    console.log("Booking form submitted (no API call):", {
-      journey: { trainId, from, to, date, ticketClassId, ticketClassName, fareAmountMinor },
-      ...payload,
-    })
-    setSubmitted(payload)
+    setErrors({})
+    setSubmitError("")
+    setIsSaving(true)
+
+    try {
+      const booking = await createBooking({
+        trainId,
+        quantity: passengers.length,
+        passengerNames: passengers.map((p) => p.fullName.trim()),
+      })
+      router.push(`/payment/${booking.id}`)
+    } catch (error) {
+      setSubmitError(
+        error instanceof Error
+          ? error.message
+          : "Couldn't save the booking. Please try again."
+      )
+    } finally {
+      setIsSaving(false)
+    }
   }
 
   function handleReset() {
     setPassengers(Array.from({ length: passengerCount }, () => makePassenger()))
     setContact({ email: "", phone: "", notes: "", agreeToTerms: false })
     setErrors({})
-    setSubmitted(null)
+    setSubmitError("")
+    setIsSaving(false)
   }
 
   const fieldError = (key: string) => errors[key]
@@ -322,13 +328,19 @@ export function BookingForm({
         <Alert className="mt-6 max-w-4xl border-amber-200 bg-amber-50/70 text-amber-950">
           <CircleAlert aria-hidden="true" strokeWidth={2} className="text-amber-700" />
           <AlertDescription className="text-[13px] leading-6 text-amber-900">
-            No journey was selected. You can still fill out the form, but it’s
-            best to{" "}
+            No train was selected.{" "}
             <Link href="/search" className="font-semibold underline underline-offset-4">
-              pick a train from search
+              Pick a train from search
             </Link>{" "}
-            so the booking is attached to a trip.
+            before saving this booking.
           </AlertDescription>
+        </Alert>
+      ) : null}
+
+      {submitError ? (
+        <Alert role="alert" variant="destructive" className="mt-4 max-w-4xl">
+          <CircleAlert aria-hidden="true" strokeWidth={2} />
+          <AlertDescription>{submitError}</AlertDescription>
         </Alert>
       ) : null}
 
@@ -611,21 +623,35 @@ export function BookingForm({
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-5 py-4">
             <p className="text-xs leading-5 text-muted-foreground">
               Fields marked <span className="text-destructive">*</span> are required.
-              No payment is collected on this step.
+              The booking is saved with pending payment; no payment is collected
+              on this step.
             </p>
             <div className="flex items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
+                disabled={isSaving}
                 onClick={handleReset}
                 className="h-10 px-4 text-[13px] font-semibold"
               >
                 <RotateCcw aria-hidden="true" className="size-4" strokeWidth={1.8} />
                 Clear
               </Button>
-              <Button type="submit" className="h-10 px-5 text-[13px] font-semibold">
-                Continue
-                <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.8} />
+              <Button
+                type="submit"
+                disabled={isSaving}
+                className="h-10 px-5 text-[13px] font-semibold"
+              >
+                {isSaving ? (
+                  <LoaderCircle
+                    aria-hidden="true"
+                    className="size-4 animate-spin"
+                    strokeWidth={1.8}
+                  />
+                ) : (
+                  <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.8} />
+                )}
+                {isSaving ? "Saving…" : "Save booking"}
               </Button>
             </div>
           </div>
@@ -707,74 +733,13 @@ export function BookingForm({
               </li>
               <li className="flex gap-2">
                 <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-signal/50" />
-                <span>Seat selection and payment come next (not connected yet).</span>
+                <span>Payment comes next (not connected yet).</span>
               </li>
             </ul>
           </div>
         </div>
       </div>
 
-      {submitted ? (
-        <Card className="mt-8 max-w-4xl gap-0 border-t-[3px] border-t-signal py-0">
-          <CardHeader className="border-b border-border px-5 py-4 sm:px-7">
-            <div className="flex items-center gap-2">
-              <span className="flex size-7 items-center justify-center rounded-full bg-signal/10 text-signal-strong">
-                <Check aria-hidden="true" className="size-4" strokeWidth={2.4} />
-              </span>
-              <div>
-                <CardTitle className="font-heading text-lg font-extrabold tracking-[-0.03em]">
-                  Passenger details captured
-                </CardTitle>
-                <CardDescription className="mt-0.5 text-[13px]">
-                  Form is ready. API submission is not connected yet.
-                </CardDescription>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="px-5 py-5 sm:px-7">
-            <div className="space-y-5">
-              {submitted.passengers.map((p, i) => (
-                <div key={i} className="rounded-lg border border-line bg-platform/60 px-4 py-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                    Passenger {i + 1}
-                  </p>
-                  <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                    <SummaryItem label="Name">{p.fullName}</SummaryItem>
-                    <SummaryItem label="Age / Gender">
-                      {p.age} · {p.gender || "—"}
-                    </SummaryItem>
-                    <SummaryItem label="ID">
-                      {(p.idType || "id").replace("_", " ")} — {p.idNumber}
-                    </SummaryItem>
-                    <SummaryItem label="Berth preference">{p.berthPreference}</SummaryItem>
-                  </dl>
-                </div>
-              ))}
-              <div className="rounded-lg border border-line bg-platform/60 px-4 py-4">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                  Contact
-                </p>
-                <dl className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                  <SummaryItem label="Email">{submitted.contact.email}</SummaryItem>
-                  <SummaryItem label="Phone">{submitted.contact.phone}</SummaryItem>
-                  {submitted.contact.notes ? (
-                    <div className="sm:col-span-2">
-                      <SummaryItem label="Notes">{submitted.contact.notes}</SummaryItem>
-                    </div>
-                  ) : null}
-                </dl>
-              </div>
-            </div>
-            <p className="mt-5 text-[12px] leading-5 text-muted-foreground">
-              The payload was also logged to the browser console as{" "}
-              <code className="rounded bg-muted px-1 py-0.5 text-[11px]">
-                Booking form submitted (no API call)
-              </code>
-              .
-            </p>
-          </CardContent>
-        </Card>
-      ) : null}
     </div>
   )
 }
@@ -811,13 +776,3 @@ function SummaryRow({
   )
 }
 
-function SummaryItem({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <dt className="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-        {label}
-      </dt>
-      <dd className="mt-1.5 text-sm font-medium text-foreground">{children}</dd>
-    </div>
-  )
-}

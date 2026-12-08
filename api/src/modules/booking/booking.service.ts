@@ -6,9 +6,16 @@ import { bookingsCollection, type IBooking } from "./booking.model.ts";
 
 const ALLOWED_BODY_FIELDS = new Set(["trainId", "quantity", "passengerNames"]);
 const MAX_TICKETS = 100;
+const REFUND_MESSAGE =
+  "Ticket is not available anymore. Your money will be refunded in 48 hours.";
 
 export type BookingActor = {
   id: string;
+};
+
+export type BookingViewer = {
+  id: string;
+  role: "PASSENGER" | "OPERATOR" | "ADMIN";
 };
 
 export type CreateBookingInput = {
@@ -32,6 +39,10 @@ export type PublicBooking = {
   tickets: IBooking["tickets"];
   bookingReference?: string;
   totalPaid?: IBooking["totalPaid"];
+  refundNotice?: {
+    code: "REFUND_48H";
+    message: string;
+  };
   confirmedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
@@ -222,6 +233,35 @@ const createBooking = async (
   return booking;
 };
 
+const getBooking = async (
+  bookingId: string,
+  viewer: BookingViewer,
+): Promise<IBooking> => {
+  if (!ObjectId.isValid(bookingId)) {
+    throw validationError("Request validation failed.", [
+      {
+        path: "bookingId",
+        code: "INVALID_ID",
+        message: '"bookingId" must be a valid booking identifier.',
+      },
+    ]);
+  }
+
+  const booking = await bookingsCollection.findOne({
+    _id: new ObjectId(bookingId),
+  });
+
+  if (!booking) {
+    throw new BookingError(404, "NOT_FOUND", "Booking not found.");
+  }
+
+  if (viewer.role === "PASSENGER" && booking.userId !== viewer.id) {
+    throw new BookingError(404, "NOT_FOUND", "Booking not found.");
+  }
+
+  return booking;
+};
+
 const toPublicBooking = (booking: IBooking): PublicBooking => {
   const result: PublicBooking = {
     id: booking._id.toHexString(),
@@ -246,10 +286,18 @@ const toPublicBooking = (booking: IBooking): PublicBooking => {
     result.confirmedAt = booking.confirmedAt;
   }
 
+  if (booking.status === "PAID_UNCONFIRMED") {
+    result.refundNotice = {
+      code: "REFUND_48H",
+      message: REFUND_MESSAGE,
+    };
+  }
+
   return result;
 };
 
 export default {
   createBooking,
+  getBooking,
   toPublicBooking,
 };
