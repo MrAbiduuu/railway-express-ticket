@@ -170,6 +170,8 @@ export function PaymentReview({ bookingId }: PaymentReviewProps) {
   const isPending = booking.status === "PENDING_PAYMENT"
 
   async function handlePayNow() {
+    if (!booking) return
+
     setPaymentNotice("")
     setIsStartingPayment(true)
 
@@ -177,9 +179,16 @@ export function PaymentReview({ bookingId }: PaymentReviewProps) {
       const apiUrl =
         process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
       const response = await fetch(`${apiUrl}/api/v1/payments/init`, {
-        method: "GET",
+        method: "POST",
         credentials: "include",
         cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingId: booking.id,
+          trainId: booking.trainId,
+          quantity: booking.quantity,
+          amountMinor: totalMinor,
+        }),
       })
 
       if (!response.ok) {

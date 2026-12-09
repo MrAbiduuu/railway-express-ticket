@@ -7,6 +7,12 @@ import router from "./routes/index.ts";
 const app: Express = express();
 
 app.use(
+  express.urlencoded({
+    extended: true,
+  }),
+);
+
+app.use(
   cors({
     origin: process.env.WEB_ORIGIN ?? "http://localhost:3000",
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
