@@ -233,6 +233,16 @@ const createBooking = async (
   return booking;
 };
 
+const loadBookings = async (viewer: BookingViewer): Promise<IBooking[]> => {
+  const filter = viewer.role === "PASSENGER" ? { userId: viewer.id } : {};
+  const cursor = bookingsCollection
+    .find(filter)
+    .sort({ createdAt: -1 })
+    .limit(100);
+
+  return cursor.toArray();
+};
+
 const getBooking = async (
   bookingId: string,
   viewer: BookingViewer,
@@ -298,6 +308,7 @@ const toPublicBooking = (booking: IBooking): PublicBooking => {
 
 export default {
   createBooking,
+  loadBookings,
   getBooking,
   toPublicBooking,
 };

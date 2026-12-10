@@ -13,7 +13,7 @@ import { authClient } from "@/lib/auth-client"
 const navigation = [
   { href: "/#search", label: "Find trains" },
   { href: "/#popular-routes", label: "Popular routes" },
-  { href: "/bookings", label: "My bookings" },
+  { href: "/dashboard/bookings", label: "My bookings" },
   { href: "/help", label: "Help" },
 ]
 

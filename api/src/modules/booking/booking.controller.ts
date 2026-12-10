@@ -116,6 +116,21 @@ export const createBooking = async (req: Request, res: Response) => {
   }
 };
 
+export const listBookings = async (req: Request, res: Response) => {
+  const viewer = await requireViewer(req, res);
+
+  if (!viewer) {
+    return;
+  }
+
+  try {
+    const bookings = await bookingService.loadBookings(viewer);
+    res.send({ data: bookings.map(bookingService.toPublicBooking) });
+  } catch (error) {
+    handleError(res, error);
+  }
+};
+
 export const getBooking = async (req: Request, res: Response) => {
   const viewer = await requireViewer(req, res);
 
@@ -136,5 +151,6 @@ export const getBooking = async (req: Request, res: Response) => {
 
 export default {
   createBooking,
+  listBookings,
   getBooking,
 };

@@ -143,7 +143,9 @@ function readBookingCandidate(payload: unknown) {
   return body?.data ?? body?.booking ?? payload
 }
 
-async function createBooking(input: CreateBookingInput): Promise<CreatedBooking> {
+async function createBooking(
+  input: CreateBookingInput
+): Promise<CreatedBooking> {
   const response = await fetch(`${apiUrl}/api/v1/bookings`, {
     method: "POST",
     credentials: "include",
@@ -164,6 +166,32 @@ async function createBooking(input: CreateBookingInput): Promise<CreatedBooking>
   }
 
   return { id: booking.id, status: booking.status }
+}
+
+function normalizeBookingList(payload: unknown): BookingDetail[] {
+  const body = asRecord(payload)
+  const rows = Array.isArray(body?.data)
+    ? body.data
+    : Array.isArray(payload)
+      ? payload
+      : []
+
+  return rows
+    .map(normalizeBookingDetail)
+    .filter((booking): booking is BookingDetail => booking !== null)
+}
+
+async function listBookings(): Promise<BookingDetail[]> {
+  const response = await fetch(`${apiUrl}/api/v1/bookings`, {
+    credentials: "include",
+    cache: "no-store",
+  })
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response))
+  }
+
+  return normalizeBookingList(await response.json())
 }
 
 async function getBooking(bookingId: string): Promise<BookingDetail> {
@@ -190,4 +218,4 @@ async function getBooking(bookingId: string): Promise<BookingDetail> {
   return booking
 }
 
-export { createBooking, getBooking }
+export { createBooking, getBooking, listBookings }

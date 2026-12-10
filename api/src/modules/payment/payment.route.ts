@@ -1,15 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { ObjectId } from "mongodb";
-import app from "../../app.ts";
 import { bookingsCollection } from "../booking/booking.model.ts";
 import { trainCollection } from "../train/train.model.ts";
-import paymentController from "./payment.controller.ts";
-import SSLCommerzPayment from "sslcommerz-lts";
-import "dotenv/config";
+import paymentController, { getSSLCz } from "./payment.controller.ts";
 export const paymentRouter = Router();
 
 paymentRouter.get("/", paymentController.getAllPayments);
+
 paymentRouter.post("/init", async (req: Request, res: Response) => {
   const { bookingId } = req.body ?? {};
 
@@ -55,18 +53,19 @@ paymentRouter.post("/init", async (req: Request, res: Response) => {
     bookingId,
     total_amount,
     tran_id,
-    success_url: `${webOrigin}/payment/success?${paymentResultQuery}`,
-    ipn_url: `${apiBaseUrl}/api/v1/payments/sslcommerz/ipn`,
+    success_url: `${apiBaseUrl}/api/v1/payments/success?${paymentResultQuery}`,
+    ipn_url: `${apiBaseUrl}/api/v1/payments/ipn`,
   });
 
   const data = {
     total_amount,
     currency: "BDT",
     tran_id, // unique for each API call
-    success_url: `${webOrigin}/payment/success?${paymentResultQuery}`,
-    fail_url: `${webOrigin}/payment/failure?${paymentResultQuery}`,
+    value_a: bookingId, // echoed back by SSLCommerz so the IPN can find the booking
+    success_url: `${apiBaseUrl}/api/v1/payments/success?${paymentResultQuery}`,
+    fail_url: `${apiBaseUrl}/api/v1/payments/failure?${paymentResultQuery}`,
     cancel_url: `${webOrigin}/payment/cancel?${paymentResultQuery}`,
-    ipn_url: `${apiBaseUrl}/api/v1/payments/sslcommerz/ipn`,
+    ipn_url: `${apiBaseUrl}/api/v1/payments/ipn`,
     shipping_method: "Courier",
     product_name: "Computer.",
     product_category: "Electronic",
@@ -89,22 +88,19 @@ paymentRouter.post("/init", async (req: Request, res: Response) => {
     ship_postcode: 1000,
     ship_country: "Bangladesh",
   };
-  const sslcz = new SSLCommerzPayment(
-    process.env.SSLCOMMERZ_STORE_ID,
-    process.env.SSLCOMMERZ_STORE_PASS,
-    process.env.SSLCOMMERZ_STORE_IS_LIVE === "true",
-  );
-  sslcz.init(data).then((apiResponse) => {
-    // Redirect the user to payment gateway
-    let GatewayPageURL = apiResponse.GatewayPageURL;
-    res.send({
-      success: true,
-      url: GatewayPageURL,
+
+  getSSLCz()
+    .init(data)
+    .then((apiResponse) => {
+      // Redirect the user to payment gateway
+      let GatewayPageURL = apiResponse.GatewayPageURL;
+      res.send({
+        success: true,
+        url: GatewayPageURL,
+      });
+      console.log("Redirecting to: ", GatewayPageURL);
     });
-    console.log("Redirecting to: ", GatewayPageURL);
-  });
 });
-paymentRouter.post("/success", async (req: Request, res: Response) => {
-  console.log("Succes on server body", req.body);
-  res.redirect(`${process.env.WEB_ORIGIN}/payment/success`);
-});
+paymentRouter.post("/success", paymentController.paymentSuccess);
+paymentRouter.post("/failure", paymentController.paymentFailure);
+paymentRouter.post("/ipn", paymentController.paymentIpn);

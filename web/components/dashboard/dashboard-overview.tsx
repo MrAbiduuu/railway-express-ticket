@@ -41,7 +41,7 @@ const quickLinks = [
     href: "/dashboard/bookings",
     title: "Bookings",
     description:
-      "Passenger booking history, plus all booking records for staff when those flows are connected.",
+      "Your tickets and trip history, with all booking records for staff.",
     icon: Ticket,
   },
   {
@@ -106,8 +106,8 @@ function DashboardOverview() {
             <span className="text-signal-strong">{firstName}</span>.
           </h1>
           <p className="mt-4 max-w-2xl text-[15px] leading-7 text-muted-foreground">
-            This dashboard is the home for account and staff pages. Use the
-            links below to move between areas as they are built.
+            This dashboard is the home for your account, bookings, and the tools
+            available to your role.
           </p>
         </div>
 
