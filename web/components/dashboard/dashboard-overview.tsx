@@ -15,6 +15,7 @@ import {
 } from "lucide-react"
 
 import { ProfileEditDialog } from "@/components/dashboard/profile-edit-dialog"
+import { RecentBookingsCard } from "@/components/dashboard/recent-bookings"
 import { UserAvatar } from "@/components/user-avatar"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -289,6 +290,8 @@ function DashboardOverview() {
           </CardContent>
         </Card>
       </div>
+
+      <RecentBookingsCard userId={user.id} role={currentRole} />
 
       {isEditing ? (
         <ProfileEditDialog

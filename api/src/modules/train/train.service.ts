@@ -31,6 +31,13 @@ export type TrainInput = {
   fare: TrainFareInput;
 };
 
+export type TrainSummary = {
+  total: number;
+  capacity: number;
+  confirmedTickets: number;
+  remainingSeats: number;
+};
+
 export class TrainError extends Error {
   status: number;
   code: string;
@@ -178,6 +185,35 @@ const loadAllTrains = async (
   return trainCollection.find(query).sort({ createdAt: -1 }).toArray();
 };
 
+const getTrainSummary = async (): Promise<TrainSummary> => {
+  const [row] = await trainCollection
+    .aggregate<{
+      total: number;
+      capacity: number;
+      confirmedTickets: number;
+    }>([
+      {
+        $group: {
+          _id: null,
+          total: { $sum: 1 },
+          capacity: { $sum: "$capacity" },
+          confirmedTickets: { $sum: { $ifNull: ["$confirmedCount", 0] } },
+        },
+      },
+    ])
+    .toArray();
+
+  const capacity = row?.capacity ?? 0;
+  const confirmedTickets = row?.confirmedTickets ?? 0;
+
+  return {
+    total: row?.total ?? 0,
+    capacity,
+    confirmedTickets,
+    remainingSeats: Math.max(0, capacity - confirmedTickets),
+  };
+};
+
 const getTrain = async (trainId: string): Promise<ITrain> => {
   const train = await trainCollection.findOne({ _id: toObjectId(trainId) });
 
@@ -281,6 +317,7 @@ const updateTrain = async (
 
 export default {
   loadAllTrains,
+  getTrainSummary,
   getTrain,
   createTrain,
   updateTrain,

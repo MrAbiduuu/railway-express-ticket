@@ -28,50 +28,16 @@ import {
 } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { authClient } from "@/lib/auth-client"
+import {
+  bookingStatusStyles,
+  bookingTotal,
+  formatBookingStatus,
+  formatDateTime,
+  formatFare,
+} from "@/lib/booking-display"
 import { listBookings, type BookingDetail } from "@/lib/bookings"
 import { displayRole } from "@/lib/roles"
 import { listTrains, type ManagedTrain } from "@/lib/trains"
-
-function formatFare(amountMinor: number) {
-  return new Intl.NumberFormat("en-BD", {
-    style: "currency",
-    currency: "BDT",
-    maximumFractionDigits: 0,
-  }).format(amountMinor / 100)
-}
-
-function formatDateTime(value: string | null) {
-  if (!value) return "—"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return "—"
-
-  return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Dhaka",
-  }).format(date)
-}
-
-function formatStatus(status: string) {
-  return status
-    .toLowerCase()
-    .replaceAll("_", " ")
-    .replace(/^\w/, (character) => character.toUpperCase())
-}
-
-const statusStyles: Record<string, string> = {
-  CONFIRMED: "border-signal/25 bg-signal/10 text-signal-strong",
-  PENDING_PAYMENT: "border-amber-200 bg-amber-50 text-amber-900",
-  PAID_UNCONFIRMED: "border-destructive/25 bg-destructive/10 text-destructive",
-}
-
-function bookingTotal(booking: BookingDetail, train?: ManagedTrain) {
-  if (booking.totalPaid) {
-    return booking.totalPaid.amountMinor
-  }
-
-  return train ? train.fare.amountMinor * booking.quantity : null
-}
 
 function BookingList() {
   const { data: session, isPending: isSessionPending } = authClient.useSession()
@@ -333,11 +299,11 @@ function BookingList() {
                       variant="outline"
                       className={cn(
                         "h-auto rounded-md px-3 py-1.5 text-[11px] font-semibold tracking-[0.12em] uppercase",
-                        statusStyles[booking.status] ??
+                        bookingStatusStyles[booking.status] ??
                           "border-line bg-muted/50 text-track-strong"
                       )}
                     >
-                      {formatStatus(booking.status)}
+                      {formatBookingStatus(booking.status)}
                     </Badge>
                   </div>
                 </CardHeader>

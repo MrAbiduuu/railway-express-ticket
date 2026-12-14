@@ -194,6 +194,22 @@ async function listBookings(): Promise<BookingDetail[]> {
   return normalizeBookingList(await response.json())
 }
 
+async function listTrainBookings(trainId: string): Promise<BookingDetail[]> {
+  const response = await fetch(
+    `${apiUrl}/api/v1/bookings/train/${encodeURIComponent(trainId)}`,
+    {
+      credentials: "include",
+      cache: "no-store",
+    }
+  )
+
+  if (!response.ok) {
+    throw new Error(await readErrorMessage(response))
+  }
+
+  return normalizeBookingList(await response.json())
+}
+
 async function getBooking(bookingId: string): Promise<BookingDetail> {
   const response = await fetch(
     `${apiUrl}/api/v1/bookings/${encodeURIComponent(bookingId)}`,
@@ -218,4 +234,4 @@ async function getBooking(bookingId: string): Promise<BookingDetail> {
   return booking
 }
 
-export { createBooking, getBooking, listBookings }
+export { createBooking, getBooking, listBookings, listTrainBookings }

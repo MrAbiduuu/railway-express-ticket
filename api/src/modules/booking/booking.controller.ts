@@ -79,6 +79,24 @@ async function requirePassenger(
   };
 }
 
+async function requireStaff(
+  req: Request,
+  res: Response,
+): Promise<BookingViewer | null> {
+  const viewer = await requireViewer(req, res);
+
+  if (!viewer) {
+    return null;
+  }
+
+  if (viewer.role !== "OPERATOR" && viewer.role !== "ADMIN") {
+    sendError(res, 403, "FORBIDDEN", "Only staff can view train bookings.");
+    return null;
+  }
+
+  return viewer;
+}
+
 function readBody(req: Request): Record<string, unknown> {
   if (!req.body || typeof req.body !== "object" || Array.isArray(req.body)) {
     throw new BookingError(
@@ -131,6 +149,23 @@ export const listBookings = async (req: Request, res: Response) => {
   }
 };
 
+export const listTrainBookings = async (req: Request, res: Response) => {
+  const viewer = await requireStaff(req, res);
+
+  if (!viewer) {
+    return;
+  }
+
+  try {
+    const bookings = await bookingService.loadBookingsForTrain(
+      String(req.params.trainId),
+    );
+    res.send({ data: bookings.map(bookingService.toPublicBooking) });
+  } catch (error) {
+    handleError(res, error);
+  }
+};
+
 export const getBooking = async (req: Request, res: Response) => {
   const viewer = await requireViewer(req, res);
 
@@ -152,5 +187,6 @@ export const getBooking = async (req: Request, res: Response) => {
 export default {
   createBooking,
   listBookings,
+  listTrainBookings,
   getBooking,
 };

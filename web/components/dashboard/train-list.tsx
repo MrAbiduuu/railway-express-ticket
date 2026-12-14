@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Ticket,
   TrainFront,
   Trash2,
 } from "lucide-react"
@@ -44,9 +45,40 @@ function formatFare(amountMinor: number) {
   }).format(amountMinor / 100)
 }
 
+function getAvailableSeats(train: ManagedTrain) {
+  const capacity = Number.isFinite(train.capacity) ? train.capacity : 0
+  const confirmed = Number.isFinite(train.confirmedCount)
+    ? train.confirmedCount
+    : 0
+
+  return Math.max(0, capacity - confirmed)
+}
+
+function getSeatBadgeClassName(available: number, capacity: number) {
+  if (available <= 0) {
+    return "border-destructive/25 bg-destructive/10 text-destructive"
+  }
+
+  if (available <= Math.max(1, Math.round(capacity * 0.1))) {
+    return "border-amber-200 bg-amber-50 text-amber-900"
+  }
+
+  return "border-signal/25 bg-signal/10 text-signal-strong"
+}
+
 function TrainRowActions({ train }: { train: ManagedTrain }) {
   return (
     <div className="flex items-center justify-end gap-1">
+      <Button
+        render={<Link href={`/dashboard/trains/${train.id}/tickets`} />}
+        nativeButton={false}
+        variant="ghost"
+        size="icon-sm"
+        title={`View tickets for ${train.name}`}
+      >
+        <Ticket aria-hidden="true" className="size-4" strokeWidth={1.8} />
+        <span className="sr-only">View tickets for {train.name}</span>
+      </Button>
       <Button
         type="button"
         variant="ghost"
@@ -269,6 +301,9 @@ function TrainList() {
                   Fare
                 </TableHead>
                 <TableHead className="px-4 py-3 text-[11px] font-semibold tracking-[0.14em] uppercase">
+                  Seats available
+                </TableHead>
+                <TableHead className="px-4 py-3 text-[11px] font-semibold tracking-[0.14em] uppercase">
                   Created by
                 </TableHead>
                 <TableHead className="px-5 py-3 text-right text-[11px] font-semibold tracking-[0.14em] uppercase sm:px-6">
@@ -310,6 +345,23 @@ function TrainList() {
                     {formatFare(train.fare.amountMinor)}
                   </TableCell>
                   <TableCell className="px-4 py-4">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "h-auto rounded-md px-2 py-0.5 text-[11px] font-semibold",
+                        getSeatBadgeClassName(
+                          getAvailableSeats(train),
+                          train.capacity
+                        )
+                      )}
+                    >
+                      {getAvailableSeats(train)} left
+                    </Badge>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {train.confirmedCount} booked of {train.capacity}
+                    </div>
+                  </TableCell>
+                  <TableCell className="px-4 py-4">
                     <div className="text-[13px] text-foreground">
                       {train.createdByName ?? "—"}
                     </div>
@@ -328,8 +380,12 @@ function TrainList() {
       </Card>
 
       <p className="mt-4 text-xs leading-6 text-muted-foreground">
-        View, update, and delete actions are placeholders and will be connected
-        later.
+        Seats available are read live from the database (
+        <span className="font-medium text-foreground">
+          capacity − confirmed bookings
+        </span>
+        ) and decrease when a payment is confirmed. View, update, and delete
+        actions are placeholders and will be connected later.
       </p>
     </div>
   )

@@ -58,6 +58,27 @@ const listUsers = async (req: Request, res: Response) => {
   res.json({ data: users });
 };
 
+const getDashboardSummary = async (req: Request, res: Response) => {
+  const session = await requireAdmin(req, res);
+
+  if (!session) {
+    return;
+  }
+
+  try {
+    const summary = await adminService.getDashboardSummary();
+    res.json({ data: summary });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({
+      error: {
+        code: "INTERNAL_ERROR",
+        message: "Something went wrong.",
+      },
+    });
+  }
+};
+
 const changeUserRole = async (req: Request, res: Response) => {
   const session = await requireAdmin(req, res);
 
@@ -104,4 +125,4 @@ const changeUserRole = async (req: Request, res: Response) => {
   res.json({ data: user });
 };
 
-export default { listUsers, changeUserRole };
+export default { listUsers, getDashboardSummary, changeUserRole };

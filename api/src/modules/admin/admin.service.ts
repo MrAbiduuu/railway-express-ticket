@@ -1,5 +1,9 @@
 import { ObjectId } from "mongodb";
 
+import bookingService, {
+  type BookingSummary,
+} from "../booking/booking.service.ts";
+import trainService, { type TrainSummary } from "../train/train.service.ts";
 import {
   userCollection,
   userRoles,
@@ -15,6 +19,15 @@ export type PublicUser = {
   image: string | null;
   role: UserRole;
   createdAt: Date;
+};
+
+export type AdminDashboardSummary = {
+  users: {
+    total: number;
+    byRole: Record<UserRole, number>;
+  };
+  trains: TrainSummary;
+  bookings: BookingSummary;
 };
 
 const userProjection = {
@@ -81,4 +94,46 @@ const changeUserRole = async (
   return user ? toPublicUser(user) : null;
 };
 
-export default { listUsers, changeUserRole };
+const getDashboardSummary = async (): Promise<AdminDashboardSummary> => {
+  const [bookings, trains, roleRows] = await Promise.all([
+    bookingService.getBookingSummary(),
+    trainService.getTrainSummary(),
+    userCollection
+      .aggregate<{ _id: UserRole; count: number }>([
+        {
+          $group: {
+            _id: { $ifNull: ["$role", "PASSENGER"] },
+            count: { $sum: 1 },
+          },
+        },
+      ])
+      .toArray(),
+  ]);
+
+  const byRole: Record<UserRole, number> = {
+    PASSENGER: 0,
+    OPERATOR: 0,
+    ADMIN: 0,
+  };
+
+  let totalUsers = 0;
+
+  for (const row of roleRows) {
+    totalUsers += row.count;
+
+    if (userRoles.includes(row._id)) {
+      byRole[row._id] = row.count;
+    }
+  }
+
+  return {
+    users: {
+      total: totalUsers,
+      byRole,
+    },
+    trains,
+    bookings,
+  };
+};
+
+export default { listUsers, changeUserRole, getDashboardSummary };

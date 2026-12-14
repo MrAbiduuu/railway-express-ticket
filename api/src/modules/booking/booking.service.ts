@@ -48,6 +48,49 @@ export type PublicBooking = {
   updatedAt: Date;
 };
 
+export type BookingSummary = {
+  total: number;
+  byStatus: Record<IBooking["status"], number>;
+  confirmed: {
+    bookings: number;
+    tickets: number;
+    revenueMinor: number;
+  };
+  recentActivity: {
+    date: string;
+    bookings: number;
+    tickets: number;
+    revenueMinor: number;
+  }[];
+  topTrains: {
+    trainId: string;
+    name: string;
+    tickets: number;
+    revenueMinor: number;
+  }[];
+};
+
+type BookingSummaryFacets = {
+  totals: { count: number; tickets: number }[];
+  byStatus: { _id: IBooking["status"]; count: number }[];
+  confirmed: { bookings: number; tickets: number; revenueMinor: number }[];
+  recentActivity: {
+    _id: string;
+    bookings: number;
+    tickets: number;
+    revenueMinor: number;
+  }[];
+  topTrains: {
+    trainId: ObjectId;
+    name: string;
+    tickets: number;
+    revenueMinor: number;
+  }[];
+};
+
+const SUMMARY_ACTIVITY_DAYS = 7;
+const SUMMARY_TOP_TRAINS = 5;
+
 export class BookingError extends Error {
   status: number;
   code: string;
@@ -243,6 +286,164 @@ const loadBookings = async (viewer: BookingViewer): Promise<IBooking[]> => {
   return cursor.toArray();
 };
 
+const loadBookingsForTrain = async (trainId: string): Promise<IBooking[]> => {
+  if (!ObjectId.isValid(trainId)) {
+    throw validationError("Request validation failed.", [
+      {
+        path: "trainId",
+        code: "INVALID_ID",
+        message: '"trainId" must be a valid train identifier.',
+      },
+    ]);
+  }
+
+  return bookingsCollection
+    .find({ trainId: new ObjectId(trainId) })
+    .sort({ createdAt: -1 })
+    .limit(100)
+    .toArray();
+};
+
+const getBookingSummary = async (): Promise<BookingSummary> => {
+  const activitySince = new Date(
+    Date.now() - SUMMARY_ACTIVITY_DAYS * 24 * 60 * 60 * 1000,
+  );
+
+  const pipeline = [
+    {
+      $facet: {
+        totals: [
+          {
+            $group: {
+              _id: null,
+              count: { $sum: 1 },
+              tickets: { $sum: "$quantity" },
+            },
+          },
+        ],
+        byStatus: [
+          {
+            $group: {
+              _id: "$status",
+              count: { $sum: 1 },
+            },
+          },
+        ],
+        confirmed: [
+          { $match: { status: "CONFIRMED" } },
+          {
+            $group: {
+              _id: null,
+              bookings: { $sum: 1 },
+              tickets: { $sum: "$quantity" },
+              revenueMinor: { $sum: "$totalPaid.amountMinor" },
+            },
+          },
+        ],
+        recentActivity: [
+          {
+            $match: {
+              status: "CONFIRMED",
+              createdAt: { $gte: activitySince },
+            },
+          },
+          {
+            $group: {
+              _id: {
+                $dateToString: {
+                  format: "%Y-%m-%d",
+                  date: "$createdAt",
+                  timezone: "Asia/Dhaka",
+                },
+              },
+              bookings: { $sum: 1 },
+              tickets: { $sum: "$quantity" },
+              revenueMinor: { $sum: "$totalPaid.amountMinor" },
+            },
+          },
+          { $sort: { _id: 1 } },
+        ],
+        topTrains: [
+          { $match: { status: "CONFIRMED" } },
+          {
+            $group: {
+              _id: "$trainId",
+              tickets: { $sum: "$quantity" },
+              revenueMinor: { $sum: "$totalPaid.amountMinor" },
+            },
+          },
+          { $sort: { tickets: -1 } },
+          { $limit: SUMMARY_TOP_TRAINS },
+          {
+            $lookup: {
+              from: "trains",
+              localField: "_id",
+              foreignField: "_id",
+              as: "train",
+            },
+          },
+          {
+            $unwind: {
+              path: "$train",
+              preserveNullAndEmptyArrays: true,
+            },
+          },
+          {
+            $project: {
+              _id: 0,
+              trainId: "$_id",
+              name: { $ifNull: ["$train.name", "Unknown train"] },
+              tickets: 1,
+              revenueMinor: 1,
+            },
+          },
+        ],
+      },
+    },
+  ];
+
+  const facets = await bookingsCollection
+    .aggregate<BookingSummaryFacets>(pipeline)
+    .next();
+
+  const byStatus: Record<IBooking["status"], number> = {
+    PENDING_PAYMENT: 0,
+    CONFIRMED: 0,
+    PAID_UNCONFIRMED: 0,
+  };
+
+  for (const row of facets?.byStatus ?? []) {
+    if (row._id in byStatus) {
+      byStatus[row._id] = row.count;
+    }
+  }
+
+  const totals = facets?.totals[0] ?? { count: 0, tickets: 0 };
+  const confirmed = facets?.confirmed[0] ?? {
+    bookings: 0,
+    tickets: 0,
+    revenueMinor: 0,
+  };
+
+  return {
+    total: totals.count,
+    byStatus,
+    confirmed,
+    recentActivity: (facets?.recentActivity ?? []).map((row) => ({
+      date: row._id,
+      bookings: row.bookings,
+      tickets: row.tickets,
+      revenueMinor: row.revenueMinor,
+    })),
+    topTrains: (facets?.topTrains ?? []).map((row) => ({
+      trainId: row.trainId.toHexString(),
+      name: row.name,
+      tickets: row.tickets,
+      revenueMinor: row.revenueMinor,
+    })),
+  };
+};
+
 const getBooking = async (
   bookingId: string,
   viewer: BookingViewer,
@@ -309,6 +510,8 @@ const toPublicBooking = (booking: IBooking): PublicBooking => {
 export default {
   createBooking,
   loadBookings,
+  loadBookingsForTrain,
+  getBookingSummary,
   getBooking,
   toPublicBooking,
 };

@@ -183,25 +183,26 @@ export function PaymentReview({ bookingId }: PaymentReviewProps) {
         credentials: "include",
         cache: "no-store",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          bookingId: booking.id,
-          trainId: booking.trainId,
-          quantity: booking.quantity,
-          amountMinor: totalMinor,
-        }),
+        body: JSON.stringify({ bookingId: booking.id }),
       })
 
-      if (!response.ok) {
-        throw new Error(`Payment request failed (${response.status}).`)
-      }
-
-      const payload = (await response.json()) as {
+      const payload = (await response.json().catch(() => null)) as {
         success?: unknown
         url?: unknown
+        message?: unknown
+      } | null
+
+      const message =
+        payload && typeof payload.message === "string" && payload.message
+          ? payload.message
+          : null
+
+      if (!response.ok) {
+        throw new Error(message ?? `Payment request failed (${response.status}).`)
       }
 
-      if (payload.success !== true) {
-        throw new Error("The payment server did not start a checkout.")
+      if (payload?.success !== true) {
+        throw new Error(message ?? "The payment server did not start a checkout.")
       }
 
       if (typeof payload.url === "string" && payload.url) {
@@ -209,7 +210,7 @@ export function PaymentReview({ bookingId }: PaymentReviewProps) {
         return
       }
 
-      throw new Error("The payment server did not return a checkout URL.")
+      throw new Error(message ?? "The payment server did not return a checkout URL.")
     } catch (payError) {
       setPaymentNotice(
         payError instanceof Error
