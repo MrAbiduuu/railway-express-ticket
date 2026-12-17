@@ -2,6 +2,8 @@
 
 import { useState } from "react"
 import { Bot, LoaderCircle, Send, User } from "lucide-react"
+import ReactMarkdown from "react-markdown"
+import remarkGfm from "remark-gfm"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -13,6 +15,9 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+
+// Renders assistant markdown via react-markdown (no raw HTML). Add rehype-sanitize
+// if you ever enable HTML rendering.
 
 type ChatMessage = {
   id: string
@@ -143,7 +148,15 @@ function ChatPanel() {
                       <p className="sr-only">
                         {isUser ? "You said" : "Assistant said"}
                       </p>
-                      <p className="whitespace-pre-wrap">{message.content}</p>
+                      {isUser ? (
+                        <p className="whitespace-pre-wrap">{message.content}</p>
+                      ) : (
+                        <div className="wrap-break-word [&_a]:underline [&_strong]:font-semibold [&_code]:rounded [&_code]:bg-black/10 [&_code]:px-1 [&_code]:py-0.5 [&_h1]:mt-3 [&_h1]:mb-1 [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:mt-3 [&_h2]:mb-1 [&_h2]:text-base [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:mb-1 [&_h3]:text-base [&_h3]:font-semibold [&_h4]:mt-2 [&_h4]:mb-1 [&_h4]:font-semibold [&_li]:my-0.5 [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:my-2 [&_p:first-child]:mt-0 [&_p:last-child]:mb-0 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:bg-black/10 [&_pre]:p-3 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-border [&_th]:bg-muted/60 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_ul]:list-disc [&_ul]:pl-5">
+                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                            {message.content}
+                          </ReactMarkdown>
+                        </div>
+                      )}
                     </div>
 
                     {isUser ? (
@@ -196,8 +209,16 @@ function ChatPanel() {
                   className="h-10 px-4"
                   disabled={!input.trim() || isSending}
                 >
-                  <Send aria-hidden="true" className="size-4" strokeWidth={2} />
-                  Send
+                  {isSending ? (
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-4 animate-spin motion-reduce:animate-none"
+                      strokeWidth={2}
+                    />
+                  ) : (
+                    <Send aria-hidden="true" className="size-4" strokeWidth={2} />
+                  )}
+                  {isSending ? "Sending..." : "Send"}
                 </Button>
               </form>
             </div>
