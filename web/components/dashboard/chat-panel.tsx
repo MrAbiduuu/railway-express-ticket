@@ -59,6 +59,7 @@ function ChatPanel() {
         process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
       const res = await fetch(`${apiUrl}/api/v1/chats/general`, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message: text }),
       })

@@ -104,6 +104,52 @@ function normalize(s: string): string {
  * Very small matcher: returns the best FAQ if the user message strongly overlaps
  * any pattern/tag, otherwise null. Keeps dependencies minimal.
  */
+export type ChatDataIntent =
+  | { kind: "latest_booking_confirmation"; needsAuth: true; allowedRoles: Array<"PASSENGER" | "OPERATOR" | "ADMIN"> }
+  | { kind: "latest_transaction_id"; needsAuth: true; allowedRoles: Array<"PASSENGER" | "OPERATOR" | "ADMIN"> }
+  | { kind: "last_payment_transaction_id"; needsAuth: true; allowedRoles: Array<"OPERATOR" | "ADMIN"> }
+
+export function detectChatDataIntent(userMessage: string): ChatDataIntent | null {
+  const q = normalize(userMessage)
+
+  // Passenger/self: latest booking confirmation
+  if (
+    /\b(latest|last|most recent)\b/.test(q) &&
+    /\b(booking|ticket)\b/.test(q) &&
+    /\b(confirmation|confirmation number|confirm number|booking reference|reference number|pnr)\b/.test(q)
+  ) {
+    return { kind: "latest_booking_confirmation", needsAuth: true, allowedRoles: ["PASSENGER", "OPERATOR", "ADMIN"] }
+  }
+  if (/\bmy\b/.test(q) && /\b(latest|last)\b/.test(q) && /\b(confirmation|booking reference|pnr)\b/.test(q)) {
+    return { kind: "latest_booking_confirmation", needsAuth: true, allowedRoles: ["PASSENGER", "OPERATOR", "ADMIN"] }
+  }
+
+  // Latest transaction id (any). Passengers can ask for their own latest transaction.
+  if (
+    /\b(latest|last|most recent)\b/.test(q) &&
+    /\b(transaction|txn)\b/.test(q) &&
+    /\b(id|number|reference|ref)\b/.test(q)
+  ) {
+    return { kind: "latest_transaction_id", needsAuth: true, allowedRoles: ["PASSENGER", "OPERATOR", "ADMIN"] }
+  }
+
+  // Admin/operator: last payment transaction id (explicit)
+  if (
+    (/\b(admin|operator)\b/.test(q) || /\blast\b/.test(q)) &&
+    /\b(payment)\b/.test(q) &&
+    /\b(transaction|txn)\b/.test(q) &&
+    /\b(id|number|reference|ref)\b/.test(q)
+  ) {
+    return { kind: "last_payment_transaction_id", needsAuth: true, allowedRoles: ["OPERATOR", "ADMIN"] }
+  }
+  if (/\b(last|latest)\b/.test(q) && /\bpayment\b/.test(q) && /\b(transaction|txn)\b/.test(q)) {
+    // Default: allow admin/operator intent label; backend must still enforce role.
+    return { kind: "last_payment_transaction_id", needsAuth: true, allowedRoles: ["OPERATOR", "ADMIN"] }
+  }
+
+  return null
+}
+
 export function findBestFaqMatch(userMessage: string): FaqItem | null {
   const q = normalize(userMessage)
   if (!q) return null
@@ -143,8 +189,34 @@ export function findBestFaqMatch(userMessage: string): FaqItem | null {
 
 /**
  * Build a prompt that forces the model to answer from FAQ context when relevant.
+ *
+ * NOTE (data access / “intelligent” chat):
+ * - Any answers involving *personal* data (latest booking confirmation, transaction IDs for the
+ *   signed-in user) MUST be produced by the backend after verifying the session (cookies) and
+ *   querying the database. Do not let the model invent IDs.
+ * - Role rules (enforce server-side): PASSENGER can only access their own latest booking/transactions.
+ *   OPERATOR/ADMIN may access operational/payment lookup features you explicitly allow (e.g. last
+ *   payment transaction ID) — define and enforce scopes in the API, not in the model.
+ * - Recommended flow in POST /api/v1/chats/general:
+ *   1) Authenticate user from request (better-auth session). If unauthenticated, refuse data lookups.
+ *   2) Detect intents (regex/keywords) like “latest booking”, “confirmation number”, “last transaction id”, “last payment”.
+ *   3) Fetch from your ticketing/payment DB using the verified user id/role.
+ *   4) Call Gemini with a prompt that includes only the retrieved facts (and FAQs) and instructs it
+ *      to answer plainly without fabricating missing fields.
  */
-export function buildGeminiPrompt(userMessage: string, matchedFaq: FaqItem | null): string {
+export type ChatDataContext = {
+  signedIn: boolean
+  role?: "PASSENGER" | "OPERATOR" | "ADMIN"
+  intent?: ChatDataIntent["kind"]
+  /** Pre-fetched, verified facts from your DB (never let the model guess these) */
+  facts?: Record<string, string | number | null | undefined>
+}
+
+export function buildGeminiPrompt(
+  userMessage: string,
+  matchedFaq: FaqItem | null,
+  dataContext?: ChatDataContext
+): string {
   const faqBlock = TRACKLINE_FAQ.map(
     (f, i) =>
       `${i + 1}. Q: ${f.question}\n   A: ${f.answer}\n   (tags: ${f.tags.join(", ")})`
@@ -172,17 +244,36 @@ ${userMessage}
 Now answer the user.`
   }
 
+  const ctxLines: string[] = []
+  if (dataContext) {
+    ctxLines.push(`Signed in: ${dataContext.signedIn ? "yes" : "no"}`)
+    if (dataContext.role) ctxLines.push(`Role: ${dataContext.role}`)
+    if (dataContext.intent) ctxLines.push(`Detected data intent: ${dataContext.intent}`)
+    if (dataContext.facts && Object.keys(dataContext.facts).length > 0) {
+      ctxLines.push("Verified data from database (use ONLY these facts; do not add others):")
+      for (const [k, v] of Object.entries(dataContext.facts)) {
+        ctxLines.push(`- ${k}: ${v == null || v === "" ? "(not found)" : String(v)}`)
+      }
+    } else if (dataContext.intent && dataContext.signedIn) {
+      ctxLines.push(
+        "No verified records were returned for this intent (database lookup returned nothing or was not performed). Say that clearly; do not invent IDs."
+      )
+    }
+  }
+
   return `You are Trackline's customer support assistant for a railway ticketing system.
 
 RULES (must follow):
 - Prefer answering using the Trackline FAQs below when the question is related. If the FAQs do not cover it, answer generally but do NOT invent refund/schedule/policy claims that contradict the FAQs.
 - Trackline policy highlights (from FAQs): no refunds (all sales final unless required by law or stated otherwise); no trains operate from 12:00 AM (midnight) to 6:00 AM (service resumes 6:00 AM).
+- Never fabricate booking IDs, confirmation numbers, transaction IDs, payment amounts, or personal records. Only state IDs/numbers that appear in "Verified data from database" below. If required data is missing, explain what is needed (sign-in/role/lookup) without guessing.
 - If unsure, say you’re not sure and suggest contacting Trackline support.
 - Reply in plain, friendly text (Markdown allowed).
 
 Trackline FAQs:
 ${faqBlock}
 
+${ctxLines.length ? `Session/data context (from server):\n${ctxLines.join("\n")}\n` : ""}
 User message:
 ${userMessage}
 
