@@ -16,6 +16,7 @@ import {
 
 import { ProfileEditDialog } from "@/components/dashboard/profile-edit-dialog"
 import { RecentBookingsCard } from "@/components/dashboard/recent-bookings"
+import { TrainBookingsOverview } from "@/components/dashboard/train-bookings-overview"
 import { UserAvatar } from "@/components/user-avatar"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -292,6 +293,8 @@ function DashboardOverview() {
       </div>
 
       <RecentBookingsCard userId={user.id} role={currentRole} />
+
+      <TrainBookingsOverview role={currentRole} userId={user.id} />
 
       {isEditing ? (
         <ProfileEditDialog
