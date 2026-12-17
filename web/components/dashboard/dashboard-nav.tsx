@@ -4,6 +4,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import {
   LayoutDashboard,
+  MessageSquare,
   ShieldCheck,
   Ticket,
   TrainFront,
@@ -35,6 +36,12 @@ const dashboardNavItems: NavItem[] = [
     label: "Bookings",
     description: "Booking records and history",
     icon: Ticket,
+  },
+  {
+    href: "/dashboard/chat",
+    label: "Chat",
+    description: "Ask questions in a chat",
+    icon: MessageSquare,
   },
   {
     href: "/dashboard/trains",
