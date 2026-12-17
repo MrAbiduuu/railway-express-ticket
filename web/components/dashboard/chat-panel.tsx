@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Bot, Send, User } from "lucide-react"
+import { Bot, LoaderCircle, Send, User } from "lucide-react"
 import { cn } from "cn"
 
 import { Button } from "@/components/ui/button"
@@ -32,11 +32,12 @@ const initialMessages: ChatMessage[] = [
 function ChatPanel() {
   const [messages, setMessages] = useState<ChatMessage[]>(initialMessages)
   const [input, setInput] = useState("")
+  const [isSending, setIsSending] = useState(false)
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const text = input.trim()
-    if (!text) return
+    if (!text || isSending) return
 
     const userMessage: ChatMessage = {
       id: `${Date.now()}-user`,
@@ -44,16 +45,41 @@ function ChatPanel() {
       content: text,
     }
 
-    // Placeholder response for now. Replace this with an API call later.
-    const assistantMessage: ChatMessage = {
-      id: `${Date.now()}-assistant`,
-      role: "assistant",
-      content:
-        "Thanks for your message. This chat is not connected to the backend yet.",
-    }
-
-    setMessages((prev) => [...prev, userMessage, assistantMessage])
+    setMessages((prev) => [...prev, userMessage])
     setInput("")
+    setIsSending(true)
+
+    try {
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000"
+      const res = await fetch(`${apiUrl}/api/v1/chats/general`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: text }),
+      })
+
+      const data = (await res.json()) as { message?: string }
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-assistant`,
+          role: "assistant",
+          content: data.message ?? "No response received.",
+        },
+      ])
+    } catch {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `${Date.now()}-assistant`,
+          role: "assistant",
+          content: "Sorry, something went wrong. Please try again.",
+        },
+      ])
+    } finally {
+      setIsSending(false)
+    }
   }
 
   return (
@@ -66,8 +92,7 @@ function ChatPanel() {
           Chat
         </h1>
         <p className="mt-4 max-w-2xl text-[15px] leading-7 text-muted-foreground">
-          Ask a question and get help. Responses will come from the backend once
-          it&apos;s connected.
+          Ask a question and get help from the Trackline assistant.
         </p>
       </div>
 
@@ -77,7 +102,7 @@ function ChatPanel() {
             Trackline assistant
           </CardTitle>
           <CardDescription className="text-[13.5px]">
-            A simple chat interface. Messages stay on this page for now.
+            Send a message to start the conversation.
           </CardDescription>
         </CardHeader>
 
@@ -133,6 +158,21 @@ function ChatPanel() {
                   </div>
                 )
               })}
+              {isSending ? (
+                <div className="flex items-start gap-3" aria-live="polite">
+                  <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-sm bg-primary text-signal">
+                    <Bot aria-hidden="true" className="size-4" strokeWidth={1.8} />
+                  </span>
+                  <div className="inline-flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+                    <LoaderCircle
+                      aria-hidden="true"
+                      className="size-4 animate-spin text-signal-strong motion-reduce:animate-none"
+                      strokeWidth={2}
+                    />
+                    <span>Thinking...</span>
+                  </div>
+                </div>
+              ) : null}
             </div>
 
             <div className="border-t border-border bg-card px-5 py-4 sm:px-6">
@@ -148,20 +188,18 @@ function ChatPanel() {
                   placeholder="Type your message..."
                   autoComplete="off"
                   className="h-10 flex-1"
+                  disabled={isSending}
                 />
                 <Button
                   type="submit"
                   size="lg"
                   className="h-10 px-4"
-                  disabled={!input.trim()}
+                  disabled={!input.trim() || isSending}
                 >
                   <Send aria-hidden="true" className="size-4" strokeWidth={2} />
                   Send
                 </Button>
               </form>
-              <p className="mt-2 text-[11px] text-muted-foreground">
-                Press Enter to send. Backend connection will be added later.
-              </p>
             </div>
           </div>
         </CardContent>
