@@ -38,6 +38,13 @@ const dashboardNavItems: NavItem[] = [
     icon: Ticket,
   },
   {
+    href: "/dashboard/manage-bookings",
+    label: "Manage bookings",
+    description: "All bookings in one simple table",
+    icon: Ticket,
+    access: "Staff",
+  },
+  {
     href: "/dashboard/chat",
     label: "Chat",
     description: "Ask questions in a chat",

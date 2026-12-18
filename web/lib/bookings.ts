@@ -181,10 +181,13 @@ function normalizeBookingList(payload: unknown): BookingDetail[] {
     .filter((booking): booking is BookingDetail => booking !== null)
 }
 
-async function listBookings(): Promise<BookingDetail[]> {
+async function listBookings(cookieHeader?: string): Promise<BookingDetail[]> {
+  const headers: HeadersInit = cookieHeader ? { cookie: cookieHeader } : {}
+
   const response = await fetch(`${apiUrl}/api/v1/bookings`, {
     credentials: "include",
     cache: "no-store",
+    headers,
   })
 
   if (!response.ok) {

@@ -28,10 +28,17 @@ export function displayRole(value?: string | null): UserRole {
  */
 export const roleDashboardPaths: Record<UserRole, readonly string[]> = {
   PASSENGER: ["/dashboard", "/dashboard/bookings", "/dashboard/chat"],
-  OPERATOR: ["/dashboard", "/dashboard/bookings", "/dashboard/trains", "/dashboard/chat"],
+  OPERATOR: [
+    "/dashboard",
+    "/dashboard/bookings",
+    "/dashboard/manage-bookings",
+    "/dashboard/trains",
+    "/dashboard/chat",
+  ],
   ADMIN: [
     "/dashboard",
     "/dashboard/bookings",
+    "/dashboard/manage-bookings",
     "/dashboard/trains",
     "/dashboard/users",
     "/dashboard/chat",
