@@ -2,7 +2,10 @@ import type { Request, Response } from "express";
 import { fromNodeHeaders } from "better-auth/node";
 
 import { auth } from "../identity/auth.ts";
-import adminService, { isUserRole } from "./admin.service.ts";
+import adminService, {
+  AdminRoleChangeError,
+  isUserRole,
+} from "./admin.service.ts";
 
 async function getSession(req: Request) {
   return auth.api.getSession({
@@ -110,19 +113,33 @@ const changeUserRole = async (req: Request, res: Response) => {
     return;
   }
 
-  const user = await adminService.changeUserRole(userId, role);
+  try {
+    const user = await adminService.changeUserRole(userId, role);
 
-  if (!user) {
-    res.status(404).json({
-      error: {
-        code: "NOT_FOUND",
-        message: "User not found.",
-      },
-    });
-    return;
+    if (!user) {
+      res.status(404).json({
+        error: {
+          code: "NOT_FOUND",
+          message: "User not found.",
+        },
+      });
+      return;
+    }
+
+    res.json({ data: user });
+  } catch (error) {
+    if (error instanceof AdminRoleChangeError) {
+      res.status(error.status).json({
+        error: {
+          code: error.code,
+          message: error.message,
+        },
+      });
+      return;
+    }
+
+    throw error;
   }
-
-  res.json({ data: user });
 };
 
 export default { listUsers, getDashboardSummary, changeUserRole };

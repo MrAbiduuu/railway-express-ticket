@@ -1,4 +1,10 @@
-import express, { type Express, type Request, type Response } from "express";
+import { randomUUID } from "node:crypto";
+import express, {
+  type ErrorRequestHandler,
+  type Express,
+  type Request,
+  type Response,
+} from "express";
 import cors from "cors";
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./modules/identity/auth.ts";
@@ -30,5 +36,37 @@ app.use("/api/v1", router);
 app.get("/", (req: Request, res: Response) => {
   res.send({ message: "Hello Rail Buddy!" });
 });
+
+const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
+  const requestId = `req_${randomUUID()}`;
+
+  if (error instanceof SyntaxError && "body" in error) {
+    res.status(400).json({
+      error: {
+        code: "INVALID_REQUEST",
+        message: "Malformed request body.",
+        requestId,
+      },
+    });
+    return;
+  }
+
+  console.error(`Unhandled API error ${requestId}:`, error);
+
+  if (res.headersSent) {
+    next(error);
+    return;
+  }
+
+  res.status(500).json({
+    error: {
+      code: "INTERNAL_ERROR",
+      message: "Something went wrong.",
+      requestId,
+    },
+  });
+};
+
+app.use(errorHandler);
 
 export default app;

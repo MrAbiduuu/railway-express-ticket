@@ -2,13 +2,15 @@ import { randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { ObjectId } from "mongodb";
 import { bookingsCollection } from "../booking/booking.model.ts";
+import { getViewer, requirePassenger, requireStaff } from "../identity/session.ts";
 import { trainCollection } from "../train/train.model.ts";
 import paymentController, { getSSLCz } from "./payment.controller.ts";
+
 export const paymentRouter = Router();
 
-paymentRouter.get("/", paymentController.getAllPayments);
+paymentRouter.get("/", requireStaff, paymentController.getAllPayments);
 
-paymentRouter.post("/init", async (req: Request, res: Response) => {
+paymentRouter.post("/init", requirePassenger, async (req: Request, res: Response) => {
   const { bookingId } = req.body ?? {};
 
   if (typeof bookingId !== "string" || !ObjectId.isValid(bookingId)) {
@@ -23,7 +25,7 @@ paymentRouter.post("/init", async (req: Request, res: Response) => {
     _id: new ObjectId(bookingId),
   });
 
-  if (!booking) {
+  if (!booking || booking.userId !== getViewer(res).id) {
     res.status(404).send({ success: false, message: "Booking not found." });
     return;
   }

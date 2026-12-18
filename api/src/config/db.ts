@@ -1,10 +1,17 @@
 import { MongoClient } from "mongodb";
 import "dotenv/config";
 
-const mongoUri =
+const mongoUri = (
   process.env.MONGODB_URI ??
   process.env.DATABASE_URL ??
-  `mongodb://${process.env.DB_USERNAME}:${process.env.DB_PASSWORD}@ac-kadysj4-shard-00-00.tl59rl3.mongodb.net:27017,ac-kadysj4-shard-00-01.tl59rl3.mongodb.net:27017,ac-kadysj4-shard-00-02.tl59rl3.mongodb.net:27017/?ssl=true&replicaSet=atlas-c696x5-shard-0&authSource=admin`;
+  ""
+).trim();
+
+if (!mongoUri) {
+  throw new Error(
+    "MONGODB_URI is required. Set it in the API environment before starting the server.",
+  );
+}
 
 const client = new MongoClient(mongoUri);
 
@@ -28,4 +35,3 @@ export async function disconnectFromMongoDB() {
 }
 
 export { client };
-

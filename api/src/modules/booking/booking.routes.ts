@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { requireStaff } from "../identity/session.ts";
 import bookingController from "./booking.controller.ts";
 import { bookingsCollection } from "./booking.model.ts";
 
@@ -10,7 +11,7 @@ bookingRouter.post("/", bookingController.createBooking);
 // Passengers list only their own bookings; staff list every booking.
 bookingRouter.get("/", bookingController.listBookings);
 
-bookingRouter.get("/agg", async (req, res) => {
+bookingRouter.get("/agg", requireStaff, async (req, res) => {
   const pipeline = [
     {
       $addFields: {

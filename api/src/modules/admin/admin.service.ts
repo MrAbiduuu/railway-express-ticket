@@ -11,6 +11,18 @@ import {
   type UserRole,
 } from "./admin.model.ts";
 
+export class AdminRoleChangeError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "AdminRoleChangeError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export type PublicUser = {
   id: string;
   name: string;
@@ -77,6 +89,27 @@ const changeUserRole = async (
   }
 
   const objectId = new ObjectId(userId);
+  const currentUser = await userCollection.findOne(
+    { _id: objectId },
+    { projection: { role: 1 } },
+  );
+
+  if (!currentUser) {
+    return null;
+  }
+
+  if (currentUser.role === "ADMIN" && role !== "ADMIN") {
+    const adminCount = await userCollection.countDocuments({ role: "ADMIN" });
+
+    if (adminCount <= 1) {
+      throw new AdminRoleChangeError(
+        409,
+        "LAST_ADMIN",
+        "At least one administrator must remain.",
+      );
+    }
+  }
+
   const result = await userCollection.updateOne(
     { _id: objectId },
     { $set: { role, updatedAt: new Date() } }
